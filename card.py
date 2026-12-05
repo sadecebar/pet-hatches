@@ -172,6 +172,39 @@ def mutate(pet_html, keys, icon=None):
     return f'<span class="pw{" flip" if "UpsideDown" in keys else ""}">{pet_html}{layers}{_FX_JS}</span>'
 
 
+# A light wash on the card background in the mutation's colours (BIG left out: it's the pet's size).
+MUT_BG_CSS = """
+.mbg{position:absolute;inset:0;pointer-events:none}
+.card>*:not(.mbg){position:relative}
+"""
+_MUT_TINT = {"Taco": "245,158,11", "Wet": "56,189,248", "UFO": "74,222,128", "Hacker": "34,197,94",
+             "Evil": "239,68,68", "TrickOrTreat": "251,146,60", "UpsideDown": "103,232,249"}
+_MUT_EXTRA = {  # a little texture so each one reads at a glance
+    "Hacker": "repeating-linear-gradient(0deg,rgba(34,197,94,.07) 0 1px,transparent 1px 22px),"
+              "repeating-linear-gradient(90deg,rgba(34,197,94,.05) 0 1px,transparent 1px 22px)",
+    "Wet": "repeating-linear-gradient(105deg,rgba(125,211,252,.07) 0 2px,transparent 2px 28px)",
+    "TrickOrTreat": "radial-gradient(60% 55% at 15% 100%,rgba(236,72,153,.22),transparent 70%)",
+    "Rainbow": "linear-gradient(125deg,rgba(255,60,60,.20),rgba(255,170,0,.17),rgba(255,240,0,.14),"
+               "rgba(60,255,120,.15),rgba(0,170,255,.18),rgba(150,60,255,.20),rgba(255,60,200,.18))",
+    "Shadow": "radial-gradient(90% 80% at 50% 40%,rgba(60,20,90,.35),transparent 75%),"
+              "linear-gradient(rgba(4,2,10,.55),rgba(4,2,10,.55))",
+    "Evil": "radial-gradient(70% 45% at 50% 100%,rgba(185,28,28,.28),transparent 75%)",
+    "UpsideDown": "radial-gradient(80% 55% at 50% 100%,rgba(103,232,249,.25),transparent 70%)",
+}
+_MUT_AT = ("85% 0%", "10% 100%", "95% 100%")
+
+
+def mut_bg(keys):
+    keys = [k for k in keys or [] if k in _MUT_TINT or k in _MUT_EXTRA]
+    if not keys:
+        return ""
+    layers = [_MUT_EXTRA[k] for k in keys if k in _MUT_EXTRA]
+    tints = [k for k in keys if k in _MUT_TINT]
+    layers += [f"radial-gradient(75% 65% at {_MUT_AT[i % 3]},rgba({_MUT_TINT[k]},.30),transparent 72%)"
+               for i, k in enumerate(tints)]
+    return f'<div class="mbg" style="background:{",".join(layers)}"></div>'
+
+
 # ------------------------------------------------------------------ html
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=block');
@@ -249,8 +282,8 @@ def build_html(c):
                      for x, y, s in ((110, 40, 30), (440, 70, 22), (470, 210, 16), (95, 220, 18)))
     user = f"@{e(c['username'])}" if c.get("username") else ""
     foot_l = f"\U0001F95A {e(c['eggs_opened'])} eggs opened" if c.get("eggs_opened") and not eggs_tile else ""
-    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}{FX_CSS}</style></head>
-<body><div class="card" style="--accent:{accent};--glow:{glow}">
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}{FX_CSS}{MUT_BG_CSS}</style></head>
+<body><div class="card" style="--accent:{accent};--glow:{glow}">{mut_bg(mut_keys(c.get("pet"), c.get("name")))}
   <div class="top"><div class="tag">{e(c.get('tag') or 'NEW HATCH')}</div><div class="when">{e(c.get('when'))}</div></div>
   <div class="hero"><div class="halo"></div><div class="ring"></div>{sparks}{mutate(pet, mut_keys(c.get("pet"), c.get("name")), c.get("pet_icon"))}{mut_badges(c.get("pet"), c.get("name"))}</div>
   <h1>{e(c.get('name'))}</h1>
