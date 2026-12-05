@@ -135,6 +135,32 @@ def mut_badges(pet=None, name=None):
     return '<div class="muts">' + "".join(f'<img src="/assets/game/ui/mut_{m}.webp" title="{MUTS[m]}">' for m in keys) + "</div>"
 
 
+# Golden and Diamond pets get a gold or diamond card.
+TIER_THEME = {"Golden": ("#fbbf24", "rgba(245,158,11,.55)"), "Diamond": ("#67e8f9", "rgba(34,211,238,.5)")}
+TIER_CSS = """
+.card.tier-golden{border:2px solid rgba(251,191,36,.8);background:
+  linear-gradient(115deg,rgba(0,0,0,0) 22%,rgba(255,226,140,.10) 38%,rgba(0,0,0,0) 52%,rgba(255,226,140,.06) 64%,rgba(0,0,0,0) 74%),
+  radial-gradient(120% 70% at 50% 0%,rgba(251,191,36,.45) 0%,rgba(0,0,0,0) 60%),
+  linear-gradient(160deg,#2c2008 0%,#130e05 55%,#1f1607 100%)}
+.card.tier-diamond{border:2px solid rgba(103,232,249,.8);background:
+  linear-gradient(115deg,rgba(0,0,0,0) 22%,rgba(210,250,255,.10) 38%,rgba(0,0,0,0) 52%,rgba(210,250,255,.06) 64%,rgba(0,0,0,0) 74%),
+  radial-gradient(120% 70% at 50% 0%,rgba(103,232,249,.42) 0%,rgba(0,0,0,0) 60%),
+  linear-gradient(160deg,#08242e 0%,#061016 55%,#0a1f29 100%)}
+"""
+
+
+def tier_of(pet=None, name=None):
+    """'Golden Turkey Titan|Taco' -> 'Golden'. Without the key, read it off the shown name."""
+    base = str(pet).split("|")[0] if pet else str(name or "")
+    if not pet:
+        while True:
+            m = next((n for n in MUTS.values() if base.startswith(n + " ")), None)
+            if not m:
+                break
+            base = base[len(m) + 1:]
+    return next((t for t in TIER_THEME if base.startswith(t + " ")), None)
+
+
 # How the site draws mutated pets: colour layers masked to the pet's shape, Upside Down flipped.
 FX = {"Rainbow": "fx-rainbow", "Evil": "fx-evil", "Shadow": "fx-shadow", "TrickOrTreat": "fx-candy"}
 FX_ALPHA = {"fx-shadow": {88364367261026: ".45", 112106132131377: ".45", 119502896335623: ".45",
@@ -260,6 +286,10 @@ def build_html(c):
     """c: dict with name, serial, rarity, when, value, exists, odds, luck, display, username,
     avatar, egg, eggs_opened, pet_src."""
     accent, glow = THEMES.get((c.get("rarity") or "").lower(), DEFAULT_THEME)
+    tier = tier_of(c.get("pet"), c.get("name"))
+    if tier:
+        accent, glow = TIER_THEME[tier]
+    tcls = f" tier-{tier.lower()}" if tier else ""
     e = lambda x: html.escape(str(x)) if x not in (None, "") else ""
     tiles = [("\U0001F3AB Value", c.get("value"), True), ("\U0001F30D Exists", c.get("exists"), False),
              ("\U0001F3B2 Base chance", c.get("odds") or "???", False),
@@ -282,8 +312,8 @@ def build_html(c):
                      for x, y, s in ((110, 40, 30), (440, 70, 22), (470, 210, 16), (95, 220, 18)))
     user = f"@{e(c['username'])}" if c.get("username") else ""
     foot_l = f"\U0001F95A {e(c['eggs_opened'])} eggs opened" if c.get("eggs_opened") and not eggs_tile else ""
-    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}{FX_CSS}{MUT_BG_CSS}</style></head>
-<body><div class="card" style="--accent:{accent};--glow:{glow}">{mut_bg(mut_keys(c.get("pet"), c.get("name")))}
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}{FX_CSS}{MUT_BG_CSS}{TIER_CSS}</style></head>
+<body><div class="card{tcls}" style="--accent:{accent};--glow:{glow}">{mut_bg(mut_keys(c.get("pet"), c.get("name")))}
   <div class="top"><div class="tag">{e(c.get('tag') or 'NEW HATCH')}</div><div class="when">{e(c.get('when'))}</div></div>
   <div class="hero"><div class="halo"></div><div class="ring"></div>{sparks}{mutate(pet, mut_keys(c.get("pet"), c.get("name")), c.get("pet_icon"))}{mut_badges(c.get("pet"), c.get("name"))}</div>
   <h1>{e(c.get('name'))}</h1>
